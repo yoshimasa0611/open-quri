@@ -166,7 +166,17 @@ class SqliteKeywordRetriever:
             sql += " AND m.lecture_slug = ?"
             params.append(lecture_slug)
 
-        sql += " ORDER BY hit_count DESC, b.rowid DESC LIMIT ?"
+        # 質問に講義回が指定されていれば、その講義回の教材を優先する
+        lecture_word = next(
+            (w for w in words
+             if w.startswith("第") and w.endswith("回") and w[1:-1].isdigit()),
+            None,
+        )
+        if lecture_word:
+            sql += " ORDER BY (m.title LIKE ?) DESC, hit_count DESC, b.rowid DESC LIMIT ?"
+            params.append(f"%{lecture_word}%")
+        else:
+            sql += " ORDER BY hit_count DESC, b.rowid DESC LIMIT ?"
         params.append(self._top_k)
 
         rows = self._conn.execute(sql, params).fetchall()
